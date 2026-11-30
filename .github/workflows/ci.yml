@@ -276,6 +276,30 @@ jobs:
           fi
           echo "Package include/exclude checks passed."
 
+  semver-checks:
+    name: Semver compatibility
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Check both supported public build configurations against the latest
+      # published crates.io version: default std and no-default-features libm.
+      - name: Check semver (default std features)
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2
+        with:
+          feature-group: default-features
+
+      - name: Check semver (no-default-features libm)
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2
+        with:
+          feature-group: only-explicit-features
+          features: libm
+
   reuse:
     name: REUSE lint
     runs-on: ubuntu-latest

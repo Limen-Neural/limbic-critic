@@ -80,6 +80,12 @@ cargo llvm-cov nextest --all-features --profile ci --lcov --output-path lcov.inf
 cargo deny --all-features --locked check
 ```
 
+The PR-only `semver-checks` job compares both the default `std` feature set and
+the no-default-features `libm` build against the latest normal (non-prerelease,
+non-yanked) version published on crates.io. After a release is published, that
+version becomes the baseline automatically; no in-repository API snapshot needs
+updating.
+
 `Cargo.lock` is tracked. After changing dependencies, commit the updated
 lockfile; CI's `package` and `Audit` jobs run with `--locked` and fail on a
 stale one. A new dependency whose license or source is outside `deny.toml`
