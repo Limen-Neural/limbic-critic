@@ -1736,30 +1736,30 @@ mod tests {
 
     #[test]
     fn td_assess_preserves_state_when_an_auxiliary_read_panics() {
-        struct PanickingEnv(CriticField);
-        impl Environment for PanickingEnv {
+        struct RetryEnv(Option<CriticField>);
+        impl Environment for RetryEnv {
             fn objective(&self) -> f32 {
                 f32::MIN
             }
             fn stress(&self) -> f32 {
-                assert_ne!(self.0, CriticField::Stress);
+                assert_ne!(self.0, Some(CriticField::Stress));
                 0.0
             }
             fn volatility(&self) -> f32 {
-                assert_ne!(self.0, CriticField::Volatility);
+                assert_ne!(self.0, Some(CriticField::Volatility));
                 0.0
             }
         }
 
         for field in [CriticField::Stress, CriticField::Volatility] {
+            let mut env = RetryEnv(Some(field));
             let mut td = TDCritic::new(1.0).unwrap();
             td.assess(&ConstEnv(f32::MAX));
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                td.assess(&PanickingEnv(field))
-            }));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| td.assess(&env)));
             assert!(result.is_err());
             assert_eq!((td.prev_objective(), td.ema_reward()), (f32::MAX, f32::MAX));
-            assert_eq!(td.assess(&ConstEnv(f32::MIN)).dopamine, -1.0);
+            env.0 = None;
+            assert_eq!(td.assess(&env).dopamine, -1.0);
         }
     }
 
