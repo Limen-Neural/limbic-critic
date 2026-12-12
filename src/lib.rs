@@ -20,11 +20,14 @@ compile_error!(
      (default-features = false, features = [\"libm\"])"
 );
 
+// Skip the tanh call sites when reporting the missing provider above.
+#[cfg(any(feature = "std", feature = "libm"))]
 pub mod critic;
 pub mod environment;
 pub mod error;
 pub mod modulators;
 
+#[cfg(any(feature = "std", feature = "libm"))]
 pub use critic::{InvalidAlpha, SimpleCritic, TDCritic};
 pub use environment::Environment;
 pub use error::{CriticError, CriticField, NonFiniteKind};
