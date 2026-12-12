@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pinned development, CI and coverage to Rust **1.100.1**. The minimum
+  supported version remains **1.85** (GH#98).
 - Marked `ModulatorVector` `#[non_exhaustive]` and added
   `ModulatorVector::new(dopamine, serotonin, acetylcholine,
   norepinephrine)` for explicit construction (RM-2064 / GH#86). This is a

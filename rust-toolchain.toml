@@ -3,8 +3,8 @@
 #
 # Pinned dev toolchain for local dev and CI (not the MSRV; see Cargo.toml
 # `rust-version`). Keep in lockstep with `.github/workflows/ci.yml` /
-# `coverage.yml` (`toolchain: "1.99.0"`).
+# `coverage.yml` (`toolchain: "1.100.1"`).
 [toolchain]
-channel = "1.99.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 profile = "minimal"

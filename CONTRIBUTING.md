@@ -91,7 +91,7 @@ in `Cargo.toml` so it does not ship to crates.io.
 **MSRV:** Rust 1.85. This is `Cargo.toml` `rust-version`; CI's `msrv` job
 builds and tests on it, and CI fails if README.md or this file disagree with it.
 The dev toolchain (`rust-toolchain.toml`, `ci.yml`, `coverage.yml`, currently
-1.99.0) is separate and must stay identical across those three files.
+1.100.1) is separate and must stay identical across those three files.
 
 CI's **Build & Test** job runs on `ubuntu-latest`, `macos-latest`, and
 `windows-latest` with `fail-fast: false`. `cargo fmt --check` and `cargo doc`

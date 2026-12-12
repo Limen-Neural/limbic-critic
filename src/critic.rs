@@ -72,6 +72,11 @@ use crate::environment::Environment;
 use crate::error::{CriticError, CriticField, require_finite};
 use crate::modulators::ModulatorVector;
 
+// With both features enabled, std supplies tanh and libm is used only by
+// parity tests. Mark the optional dependency as intentional for Cargo.
+#[cfg(all(feature = "std", feature = "libm"))]
+use libm as _;
+
 /// `tanh` provider for the TD mappings.
 ///
 /// `f32::tanh` is `std`-only (float transcendentals are not in `core` at
