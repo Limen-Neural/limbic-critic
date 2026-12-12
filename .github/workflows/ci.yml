@@ -307,7 +307,7 @@ jobs:
       # is absent, the action otherwise downloads the latest cargo-semver-checks
       # release, so lint behavior could change without a repository change.
       - name: Install cargo-semver-checks 0.51.0
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-semver-checks@0.51.0
 
@@ -320,14 +320,14 @@ jobs:
       # rustdoc cache key does not include the feature selection, so
       # prefix-key keeps the two baselines distinct.
       - name: Check semver (default std API)
-        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
         with:
           feature-group: default-features
           prefix-key: default-std
           rust-toolchain: manual
 
       - name: Check semver (all-features API)
-        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
         with:
           feature-group: all-features
           prefix-key: all-features
