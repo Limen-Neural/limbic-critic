@@ -118,7 +118,7 @@ jobs:
       # a tag-ref dispatch with dry_run cannot mark a Linear release released.
       - name: Sync issues into Linear release
         if: steps.version.outputs.version != ''
-        uses: linear/linear-release-action@dd4fc407f860b9460d2cf0b3fb1edd8985cf443f # v0.18.2
+        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: sync
@@ -127,7 +127,7 @@ jobs:
 
       - name: Complete Linear release for tagged version
         if: github.ref_type == 'tag' && steps.version.outputs.version != ''
-        uses: linear/linear-release-action@dd4fc407f860b9460d2cf0b3fb1edd8985cf443f # v0.18.2
+        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: complete
