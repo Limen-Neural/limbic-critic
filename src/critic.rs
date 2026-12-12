@@ -631,12 +631,13 @@ impl TDCritic {
     ///
     /// - A **NaN** objective produces a NaN TD error. `tanh` / `clamp` then
     ///   leave **NaN** dopamine and acetylcholine (NaN comparisons are false).
-    ///   That NaN is stored in `prev_objective` and folded into `ema_reward`,
-    ///   so dopamine remains NaN on later calls. Acetylcholine recovers
-    ///   after two consecutive finite objectives. Call
-    ///   [`reset`](Self::reset) to restore the initial `prev_objective` and
-    ///   `ema_reward` (alpha is kept). [`prev_objective`](Self::prev_objective)
-    ///   and [`ema_reward`](Self::ema_reward) expose that poisoned state.
+    ///   The first finite objective replaces the stored NaN, but its delta
+    ///   is still NaN because it uses the previous objective. A second
+    ///   consecutive finite objective gives acetylcholine two finite
+    ///   operands, so it recovers. Dopamine depends on the EMA, which
+    ///   carries its NaN forward until [`reset`](Self::reset) clears it.
+    ///   [`prev_objective`](Self::prev_objective) and
+    ///   [`ema_reward`](Self::ema_reward) expose the stored values.
     /// - A **±∞** objective on a finite EMA produces an infinite TD error.
     ///   `tanh` saturates (`tanh(∞) = 1`, `tanh(-∞) = -1`), so that step's
     ///   dopamine is `±1.0` and acetylcholine is `1.0`.
@@ -1061,7 +1062,24 @@ mod tests {
     }
 
     #[test]
-    fn td_critic_nan_history_then_finite_stays_nan() {
+    fn td_critic_acetylcholine_recovers_before_dopamine_after_nan() {
+        let mut td = TDCritic::new(0.25).unwrap();
+        for objective in [f32::NAN, 0.0] {
+            let mods = td.assess(&ConstEnv(objective));
+            assert!(mods.acetylcholine.is_nan() && mods.dopamine.is_nan());
+        }
+
+        let recovered = td.assess(&ConstEnv(1.0));
+        assert!((recovered.acetylcholine - 1.0f32.tanh()).abs() < 1e-6);
+        assert!(recovered.dopamine.is_nan() && td.ema_reward().is_nan());
+
+        td.reset();
+        let mut fresh = TDCritic::new(0.25).unwrap();
+        assert_eq!(td.assess(&ConstEnv(1.0)), fresh.assess(&ConstEnv(1.0)));
+    }
+
+    #[test]
+    fn td_critic_overflow_does_not_clear_nan_ema() {
         let mut td = TDCritic::new(0.1).expect("alpha in (0, 1]");
         let _ = td.assess(&ConstEnv(f32::NAN));
         let after = td.assess(&ConstEnv(f32::MAX));

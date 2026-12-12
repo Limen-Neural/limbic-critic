@@ -124,7 +124,7 @@ siblings; integration happens in application or bridge crates.
 
 ## Scope and Ownership Boundaries
 
-See the full matrix: [`docs/BOUNDARY_MATRIX.md`](docs/BOUNDARY_MATRIX.md)
+See the [full boundary matrix](https://github.com/Limen-Neural/limbic-critic/blob/main/docs/BOUNDARY_MATRIX.md)
 (LIM-9 / [GH#9](https://github.com/Limen-Neural/limbic-critic/issues/9)).
 
 **Owns:**
@@ -163,7 +163,7 @@ cargo llvm-cov nextest --all-features --profile ci --lcov --output-path lcov.inf
 # HTML report: cargo llvm-cov --all-features --html
 ```
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) carries the authoritative pre-PR check
+[`CONTRIBUTING.md`](https://github.com/Limen-Neural/limbic-critic/blob/main/CONTRIBUTING.md) carries the authoritative pre-PR check
 list, including the `cargo package` content assertions that CI gates on.
 
 These development commands, hygiene improvements, test assertions, MSRV
@@ -180,7 +180,7 @@ following GitHub issues (bundled as beads lc-r97 / PR #28):
 
 Licensed under either of
 
-* Apache License, Version 2.0 ([LICENSE-APACHE-2.0](LICENSE-APACHE-2.0) or [Apache-2.0](http://www.apache.org/licenses/LICENSE-2.0))
-* MIT license ([LICENSE-MIT](LICENSE-MIT) or [MIT](http://opensource.org/licenses/MIT))
+* Apache License, Version 2.0 ([LICENSE-APACHE-2.0](https://github.com/Limen-Neural/limbic-critic/blob/main/LICENSE-APACHE-2.0) or [Apache-2.0](http://www.apache.org/licenses/LICENSE-2.0))
+* MIT license ([LICENSE-MIT](https://github.com/Limen-Neural/limbic-critic/blob/main/LICENSE-MIT) or [MIT](http://opensource.org/licenses/MIT))
 
 at your option.
