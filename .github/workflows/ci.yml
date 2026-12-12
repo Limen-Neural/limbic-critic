@@ -188,6 +188,7 @@ jobs:
         run: |
           cargo "+$MSRV" build --locked --all-targets --all-features
           cargo "+$MSRV" test --locked --all-targets --all-features
+          cargo "+$MSRV" test --locked --doc --all-features
 
       # The no_std configuration compiles code the --all-features runs never
       # touch (the std feature's tanh path wins there), so exercise it on the
