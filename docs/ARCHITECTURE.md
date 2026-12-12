@@ -93,13 +93,11 @@ On success all fields are finite and lie in the ranges above.
 `assess` preserves IEEE behavior for explicit NaN or ±∞ inputs. A non-finite
 objective can poison the EMA until `reset()`.
 
-For finite observations and state, both `TDCritic` methods use the same
-`f32` update. If the objective delta or EMA overflows, they recompute
-`(1 − alpha) * ema_reward + alpha * (objective − prev_objective)` in `f64`
-from the original operands. Clipping the delta first can reverse dopamine.
-Only the final EMA saturates at `±f32::MAX` before storage, so the next step
-starts with finite state. Acetylcholine reaches `1.0` for an overflowing
-delta regardless of its sign.
+For finite observations and state, both `TDCritic` methods weight the full
+delta to preserve dopamine direction. Only the final EMA saturates at
+`±f32::MAX`, keeping the next step finite. An overflowing delta produces
+`acetylcholine = 1.0`. See “Finite overflow” in the
+[`TDCritic` rustdoc](../src/critic.rs) for the arithmetic.
 
 ## Dependency contract
 

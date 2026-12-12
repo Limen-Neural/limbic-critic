@@ -245,8 +245,7 @@ struct TdObservation {
 }
 
 impl TdObservation {
-    /// Compatibility read order: objective, then (after the EMA update in
-    /// the caller) stress, then volatility.
+    /// Compatibility read order is objective, stress, then volatility.
     fn read_objective(env: &impl Environment) -> Objective {
         Objective(env.objective())
     }
@@ -610,8 +609,8 @@ impl TDCritic {
     /// 2. Compute `(1 - alpha) * ema_reward + alpha * td_error`. On
     ///    [finite overflow](TDCritic#finite-overflow), weight the full
     ///    delta in `f64` and saturate only the final EMA.
-    /// 3. Store the current objective and EMA, then read `stress` and
-    ///    `volatility` in that order.
+    /// 3. Read `stress` and `volatility` in that order. Store the objective
+    ///    and EMA only after both reads succeed.
     /// 4. `dopamine = ema_reward.tanh()`, clamped to **`[-1.0, 1.0]`**.
     /// 5. `acetylcholine = abs(td_error).tanh()`, clamped to `[0.0, 1.0]`.
     /// 6. Clamp `volatility` and `stress` to `[0.0, 1.0]` for serotonin
@@ -658,11 +657,11 @@ impl TDCritic {
     pub fn assess(&mut self, env: &impl Environment) -> ModulatorVector {
         let objective = TdObservation::read_objective(env);
         let (td_error, ema_reward) = self.next_step(objective);
+        // A panicking callback must not advance the baseline for a retry.
+        let (volatility, stress) = TdObservation::read_aux_compat(env);
         self.prev_objective = objective;
         self.ema_reward = ema_reward;
 
-        // Preserve the pre-0.2 aux read order (stress, then volatility).
-        let (volatility, stress) = TdObservation::read_aux_compat(env);
         TdObservation {
             objective,
             volatility,
@@ -730,6 +729,8 @@ impl TDCritic {
 
         let (td_error, ema_reward) = self.next_step(observation.objective);
         let mods = observation.modulators(td_error, ema_reward);
+        // The input and history checks exclude NaN and infinity. next_step
+        // bounds the EMA, and tanh maps even an overflowing delta to finite ACh.
         debug_assert!(
             mods.dopamine.is_finite()
                 && mods.serotonin.is_finite()
@@ -1731,6 +1732,35 @@ mod tests {
         let still = td.try_assess(&ConstEnv(0.25)).unwrap_err();
         assert_eq!(still.field(), CriticField::TdError);
         assert_eq!(still.kind(), NonFiniteKind::PositiveInfinity);
+    }
+
+    #[test]
+    fn td_assess_preserves_state_when_an_auxiliary_read_panics() {
+        struct PanickingEnv(CriticField);
+        impl Environment for PanickingEnv {
+            fn objective(&self) -> f32 {
+                f32::MIN
+            }
+            fn stress(&self) -> f32 {
+                assert_ne!(self.0, CriticField::Stress);
+                0.0
+            }
+            fn volatility(&self) -> f32 {
+                assert_ne!(self.0, CriticField::Volatility);
+                0.0
+            }
+        }
+
+        for field in [CriticField::Stress, CriticField::Volatility] {
+            let mut td = TDCritic::new(1.0).unwrap();
+            td.assess(&ConstEnv(f32::MAX));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                td.assess(&PanickingEnv(field))
+            }));
+            assert!(result.is_err());
+            assert_eq!((td.prev_objective(), td.ema_reward()), (f32::MAX, f32::MAX));
+            assert_eq!(td.assess(&ConstEnv(f32::MIN)).dopamine, -1.0);
+        }
     }
 
     #[test]
