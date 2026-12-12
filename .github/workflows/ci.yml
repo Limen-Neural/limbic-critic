@@ -33,10 +33,10 @@ jobs:
       # Dev toolchain: keep rust-toolchain.toml channel and the toolchain:
       # strings in ci.yml and coverage.yml identical (GH-41). This is separate
       # from the MSRV (Cargo.toml rust-version), which the `msrv` job tests.
-      - name: Install Rust 1.99.0
+      - name: Install Rust 1.100.1
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
-          toolchain: "1.99.0"
+          toolchain: "1.100.1"
           components: clippy, rustfmt
 
       # shell: bash so the awk script runs on Windows runners too.
@@ -211,10 +211,10 @@ jobs:
 
       # Keep in lockstep with rust-toolchain.toml (GH-41): the pin-check
       # step greps every `toolchain:` line in this file.
-      - name: Install Rust 1.99.0
+      - name: Install Rust 1.100.1
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
-          toolchain: "1.99.0"
+          toolchain: "1.100.1"
           components: clippy
           targets: thumbv7em-none-eabihf
 
@@ -241,10 +241,10 @@ jobs:
           persist-credentials: false
 
       # Keep in lockstep with rust-toolchain.toml / coverage.yml (GH-41).
-      - name: Install Rust 1.99.0
+      - name: Install Rust 1.100.1
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
-          toolchain: "1.99.0"
+          toolchain: "1.100.1"
 
       - name: Cache cargo registry
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -314,10 +314,10 @@ jobs:
       # Keep the rustdoc toolchain deterministic and in lockstep with the
       # repo's dev pin; `rust-toolchain: manual` below makes the action use
       # this toolchain instead of installing floating stable.
-      - name: Install Rust 1.99.0
+      - name: Install Rust 1.100.1
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
         with:
-          toolchain: "1.99.0"
+          toolchain: "1.100.1"
 
       # Pin the checker binary as well as the action wrapper: when the binary
       # is absent, the action otherwise downloads the latest cargo-semver-checks
