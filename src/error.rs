@@ -55,9 +55,9 @@ impl core::fmt::Display for NonFiniteKind {
 /// A validated field or computed intermediate in a critic assessment.
 ///
 /// Input channels (`Objective`, `Volatility`, `Surprise`, `Stress`) are
-/// read from [`Environment`](crate::Environment). Intermediates (`TdError`,
-/// `EmaReward`) are computed by [`TDCritic`](crate::TDCritic) and checked
-/// before state is committed.
+/// read from [`Environment`](crate::Environment). [`TDCritic`](crate::TDCritic)
+/// also checks the previous objective (`TdError`) and stored EMA (`EmaReward`)
+/// before computing the next update.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CriticField {

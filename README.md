@@ -46,12 +46,13 @@ actor–critic loop.
 * **Environment trait** — abstract interface for any measurable external system
   (simulation score, trading PnL, LLM loss, etc.)
 * **Critics (shapers)** — `SimpleCritic` clamps the current observation;
-  `TDCritic` maps an EMA of objective deltas into signed dopamine.
-  `try_assess` is the poisoning-safe path: it returns `CriticError` on
-  NaN / ±∞ and does not update `TDCritic` state. `assess` keeps IEEE
-  `f32` passthrough for compatibility (a non-finite TD objective can
-  poison later steps until `TDCritic::reset`; `prev_objective` and
-  `ema_reward` make that stored state visible).
+  `TDCritic` maps an EMA of objective deltas into signed dopamine. If
+  finite objectives overflow the `f32` update, `assess` and `try_assess`
+  recompute it in `f64` and saturate only the final EMA. `try_assess` rejects
+  non-finite inputs or stored state without updating the critic.
+  `assess` preserves IEEE behavior for NaN and ±∞ inputs. A non-finite
+  objective can poison later steps until `TDCritic::reset`. The
+  `prev_objective` and `ema_reward` getters expose that stored state.
 * **Modulator mapping** — constrained `f32` fields for dopamine (shaped
   reward / delta), serotonin (risk/volatility), acetylcholine (surprise /
   |delta|), and norepinephrine (stress/telemetry)
@@ -83,9 +84,7 @@ cargo run --example generic_environment
 
 `limbic-critic` builds without the standard library for embedded SNN
 targets (bare-metal Cortex-M / RISC-V MCUs and other `no_std` systems),
-while the default build stays exactly as published: same `std` linking,
-same system `tanh`, unchanged modulator numerics for every user keeping
-the defaults.
+while the default build continues to link `std` and use the system `tanh`.
 
 `f32::tanh` (which `TDCritic` uses for dopamine and acetylcholine) has no
 `core` equivalent, so a `no_std` build enables the optional `libm`
