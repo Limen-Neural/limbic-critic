@@ -97,14 +97,39 @@ dependency as its math provider. Error types implement
 | `std`   | on      | `f32::tanh` from the system math library |
 | `libm`  | off     | `libm::tanhf` for builds without `std` |
 
-For a `no_std` target, disable the default features and enable `libm`:
+When both features are enabled, `std` takes precedence and `TDCritic`
+uses `f32::tanh`. The default build has no runtime dependencies beyond
+the standard library.
 
-```bash
-cargo add limbic-critic --no-default-features --features libm
+### Migrating from 0.3.0
+
+If you used `default-features = false` in 0.3.0, you must now select a
+`tanh` provider. For standard-library targets, remove that setting to
+restore the default `std` feature. For `no_std` targets, enable only
+`libm` in your `Cargo.toml`. To use the development version:
+
+```toml
+[dependencies.limbic-critic]
+git = "https://github.com/Limen-Neural/limbic-critic"
+default-features = false
+features = ["libm"]
 ```
 
-Enabling neither feature is a guided compile error. CI keeps this surface
-honest on every push and PR: it cross-builds `thumbv7em-none-eabihf`, lints
+For the 0.4 release on crates.io:
+
+```toml
+[dependencies]
+limbic-critic = { version = "0.4", default-features = false, features = ["libm"] }
+```
+
+Or add the same release with Cargo:
+
+```bash
+cargo add limbic-critic@0.4 --no-default-features --features libm
+```
+
+With neither feature enabled, compilation fails with a provider error.
+CI checks this diagnostic, cross-builds `thumbv7em-none-eabihf`, lints
 the `no_std` configuration, and runs the full host test suite against the
 `libm` math path, so both `tanh` providers stay numerically
 indistinguishable at the suite's `1e-6` tolerance.

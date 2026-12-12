@@ -120,7 +120,7 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
 
       - name: Build
-        run: cargo build --all-features
+        run: cargo build --locked --all-features
 
       - name: Test
         run: cargo test --all-features
@@ -173,6 +173,9 @@ jobs:
           echo "MSRV=$EXPECTED_MSRV" >> "$GITHUB_ENV"
 
       # Select the verified toolchain explicitly to bypass the dev pin.
+      - name: Check missing provider diagnostic on MSRV
+        run: RUSTUP_TOOLCHAIN="$MSRV" bash .github/scripts/check-no-provider.sh
+
       # Plain cargo test includes doctests, which --all-targets omits.
       - name: Check and test default features on MSRV
         run: |
@@ -222,14 +225,20 @@ jobs:
       - name: Cache cargo registry
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      - name: Check default features
+        run: cargo check --locked --lib
+
+      - name: Check missing provider diagnostic
+        run: bash .github/scripts/check-no-provider.sh
+
       - name: Build no_std for bare-metal (libm tanh)
-        run: cargo build --no-default-features --features libm --target thumbv7em-none-eabihf
+        run: cargo build --locked --no-default-features --features libm --target thumbv7em-none-eabihf
 
       - name: Clippy the no_std configuration
         run: cargo clippy --no-default-features --features libm -- -D warnings
 
       - name: Test the libm math path on host
-        run: cargo test --no-default-features --features libm
+        run: cargo test --locked --no-default-features --features libm
 
   package:
     name: cargo package
