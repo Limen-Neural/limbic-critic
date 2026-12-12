@@ -137,13 +137,16 @@ jobs:
 
       - name: Read MSRV from Cargo.toml
         id: msrv
+        shell: bash
         run: |
           rv=$(grep -m1 '^rust-version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/' | tr -d '\r')
           if [ -z "${rv:-}" ]; then
             echo "ERROR: Could not read rust-version from Cargo.toml" >&2
             exit 1
           fi
-          if ! [[ "$rv" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+          if [[ "$rv" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            rv="$rv.0"
+          elif ! [[ "$rv" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "ERROR: rust-version '$rv' is not a plain X.Y[.Z] version" >&2
             exit 1
           fi
@@ -155,29 +158,43 @@ jobs:
           toolchain: ${{ steps.msrv.outputs.version }}
           targets: thumbv7em-none-eabihf
 
-      # Explicit +toolchain so rust-toolchain.toml (dev pin) does not override.
-      - name: Build
+      - name: Verify the MSRV compiler
+        shell: bash
         env:
-          MSRV: ${{ steps.msrv.outputs.version }}
-        run: cargo "+$MSRV" build --all-targets --all-features
+          EXPECTED_MSRV: ${{ steps.msrv.outputs.version }}
+        run: |
+          compiler=$(rustc "+$EXPECTED_MSRV" --version)
+          echo "$compiler"
+          read -r _ actual_version _ <<< "$compiler"
+          if [[ "$actual_version" != "$EXPECTED_MSRV" ]]; then
+            echo "ERROR: Expected rustc $EXPECTED_MSRV, got $actual_version" >&2
+            exit 1
+          fi
+          echo "MSRV=$EXPECTED_MSRV" >> "$GITHUB_ENV"
 
-      - name: Test
-        env:
-          MSRV: ${{ steps.msrv.outputs.version }}
-        run: cargo "+$MSRV" test --all-targets --all-features
+      # Select the verified toolchain explicitly to bypass the dev pin.
+      # Plain cargo test includes doctests, which --all-targets omits.
+      - name: Check and test default features on MSRV
+        run: |
+          cargo "+$MSRV" check --locked --all-targets
+          cargo "+$MSRV" test --locked
+
+      - name: Check and test libm on host on MSRV
+        run: |
+          cargo "+$MSRV" check --locked --all-targets --no-default-features --features libm
+          cargo "+$MSRV" test --locked --no-default-features --features libm
+
+      - name: Build and test all features on MSRV
+        run: |
+          cargo "+$MSRV" build --locked --all-targets --all-features
+          cargo "+$MSRV" test --locked --all-targets --all-features
+          cargo "+$MSRV" test --locked --doc --all-features
 
       # The no_std configuration compiles code the --all-features runs never
       # touch (the std feature's tanh path wins there), so exercise it on the
       # MSRV too (GH#89; cubic review on PR#97).
       - name: Build no_std for bare-metal on MSRV (libm tanh)
-        env:
-          MSRV: ${{ steps.msrv.outputs.version }}
-        run: cargo "+$MSRV" build --no-default-features --features libm --target thumbv7em-none-eabihf
-
-      - name: Test the libm math path on host on MSRV
-        env:
-          MSRV: ${{ steps.msrv.outputs.version }}
-        run: cargo "+$MSRV" test --no-default-features --features libm
+        run: cargo "+$MSRV" build --locked --no-default-features --features libm --target thumbv7em-none-eabihf
 
   # no_std surface (RM-2068 / GH#89): the validate job's --all-features
   # runs never compile the no_std configuration, so prove it separately —
