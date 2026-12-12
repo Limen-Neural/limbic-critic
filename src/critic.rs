@@ -64,13 +64,18 @@
 //! per-critic ranges.
 //!
 //! The compatibility [`SimpleCritic::assess`] / [`TDCritic::assess`]
-//! methods keep their IEEE `f32` passthrough (NaN auxiliary signals stay
-//! NaN; a non-finite `TDCritic` objective poisons subsequent state). New
-//! callers should use `try_assess`.
+//! methods preserve IEEE behavior for non-finite inputs. NaN auxiliary
+//! signals stay NaN, and a non-finite `TDCritic` objective poisons subsequent
+//! state. New callers should use `try_assess`.
 
 use crate::environment::Environment;
-use crate::error::{CriticError, CriticField, NonFiniteKind, require_finite};
+use crate::error::{CriticError, CriticField, require_finite};
 use crate::modulators::ModulatorVector;
+
+// With both features enabled, std supplies tanh and libm is used only by
+// parity tests. Mark the optional dependency as intentional for Cargo.
+#[cfg(all(feature = "std", feature = "libm"))]
+use libm as _;
 
 /// `tanh` provider for the TD mappings.
 ///
@@ -150,27 +155,11 @@ impl TdError {
     fn raw(self) -> f32 {
         self.0
     }
-
-    /// `objective − prev_objective`. Reject NaN; saturate overflow ±∞ to `±f32::MAX`.
-    fn between(objective: Objective, prev_objective: Objective) -> Result<Self, CriticError> {
-        Ok(Self(saturate_or_reject(
-            objective.raw() - prev_objective.raw(),
-            CriticField::TdError,
-        )?))
-    }
 }
 
 impl EmaReward {
     fn raw(self) -> f32 {
         self.0
-    }
-
-    /// `(1 − alpha) * ema + alpha * td_error`. Reject NaN; saturate overflow ±∞.
-    fn updated(self, alpha: Alpha, td_error: TdError) -> Result<Self, CriticError> {
-        Ok(Self(saturate_or_reject(
-            (1.0 - alpha.raw()) * self.raw() + alpha.raw() * td_error.raw(),
-            CriticField::EmaReward,
-        )?))
     }
 }
 
@@ -256,8 +245,7 @@ struct TdObservation {
 }
 
 impl TdObservation {
-    /// Compatibility read order: objective, then (after the EMA update in
-    /// the caller) stress, then volatility.
+    /// Compatibility read order is objective, stress, then volatility.
     fn read_objective(env: &impl Environment) -> Objective {
         Objective(env.objective())
     }
@@ -427,6 +415,16 @@ impl SimpleCritic {
 /// | `acetylcholine` | `abs(td_error).tanh()` | `[0.0, 1.0]` |
 /// | `norepinephrine` | `env.stress()` | `[0.0, 1.0]` |
 ///
+/// # Finite overflow
+///
+/// With finite objectives and state, [`assess`](Self::assess) and
+/// [`try_assess`](Self::try_assess) use the same `f32` arithmetic. If the
+/// delta or EMA overflows, both recompute the delta and weighted sum in
+/// `f64` from the original operands. Only the final EMA saturates at
+/// `±f32::MAX` before storage. This preserves the sign of a weighted sum
+/// that could reverse if the delta were clipped first. An overflowing
+/// delta still produces `acetylcholine = 1.0`.
+///
 /// # Example
 ///
 /// ```rust
@@ -482,7 +480,7 @@ impl TDCritic {
     ///
     /// - **Small `alpha`** (e.g. `0.05`) — smooth, slow reaction to changes.
     /// - **Large `alpha`** (e.g. `0.5`) — fast tracking of recent TD errors.
-    /// - **`alpha = 1.0`** — no memory; the EMA equals the latest TD error.
+    /// - **`alpha = 1.0`** — the EMA follows the latest TD error up to `±f32::MAX`.
     ///
     /// # Errors
     ///
@@ -539,8 +537,9 @@ impl TDCritic {
 
     /// Returns the current EMA of successive objective deltas.
     ///
-    /// Starts at `0.0`. After the compatibility [`assess`](Self::assess) path
-    /// folds a non-finite delta into the EMA, this value may be NaN or ±∞.
+    /// Starts at `0.0` and stays finite for finite objectives. A non-finite
+    /// objective passed to [`assess`](Self::assess) can leave this value
+    /// NaN or ±∞ until [`reset`](Self::reset).
     #[must_use]
     pub fn ema_reward(&self) -> f32 {
         self.ema_reward.raw()
@@ -577,17 +576,45 @@ impl TDCritic {
         self.ema_reward = EmaReward(0.0);
     }
 
+    /// Compute the candidate EMA and return the raw delta for acetylcholine.
+    /// Even on overflow, tanh(|±∞|) gives the correct acetylcholine of 1.0.
+    fn next_step(&self, objective: Objective) -> (TdError, EmaReward) {
+        let previous = self.prev_objective.raw();
+        let prior_ema = self.ema_reward.raw();
+        let delta = objective.raw() - previous;
+        let alpha = self.alpha.raw();
+        let ema = (1.0 - alpha) * prior_ema + alpha * delta;
+
+        // A positive alpha carries any infinite delta through to the EMA.
+        // Preserve f32 rounding on ordinary steps and IEEE propagation for
+        // explicitly non-finite objectives or history on the compatibility path.
+        let inputs = [objective.raw(), previous, prior_ema];
+        if ema.is_finite() || !inputs.into_iter().all(f32::is_finite) {
+            return (TdError(delta), EmaReward(ema));
+        }
+
+        // Clipping the delta before weighting can reverse the sign of the sum.
+        let alpha = f64::from(alpha);
+        let full_delta = f64::from(objective.raw()) - f64::from(previous);
+        let weighted = (1.0 - alpha) * f64::from(prior_ema) + alpha * full_delta;
+        let stored = weighted.clamp(f64::from(f32::MIN), f64::from(f32::MAX));
+        (TdError(delta), EmaReward(stored as f32))
+    }
+
     /// Calculate neuromodulator concentrations from the TD error.
     ///
     /// # Algorithm
     ///
     /// 1. `td_error = env.objective() - prev_objective`
-    /// 2. Store the current objective as `prev_objective` for the next call.
-    /// 3. `acetylcholine = abs(td_error).tanh()`, clamped to `[0.0, 1.0]`.
-    /// 4. Update EMA: `ema_reward ← (1 - alpha) * ema_reward + alpha * td_error`.
-    /// 5. `dopamine = ema_reward.tanh()`, clamped to **`[-1.0, 1.0]`**.
-    /// 6. `serotonin` / `norepinephrine` from `volatility` / `stress`, each
-    ///    clamped to `[0.0, 1.0]`.
+    /// 2. Compute `(1 - alpha) * ema_reward + alpha * td_error`. On
+    ///    [finite overflow](TDCritic#finite-overflow), weight the full
+    ///    delta in `f64` and saturate only the final EMA.
+    /// 3. Read `stress` and `volatility` in that order. Store the objective
+    ///    and EMA only after both reads succeed.
+    /// 4. `dopamine = ema_reward.tanh()`, clamped to **`[-1.0, 1.0]`**.
+    /// 5. `acetylcholine = abs(td_error).tanh()`, clamped to `[0.0, 1.0]`.
+    /// 6. Clamp `volatility` and `stress` to `[0.0, 1.0]` for serotonin
+    ///    and norepinephrine, respectively.
     ///
     /// Unlike [`SimpleCritic::assess`], this method mutates internal state and
     /// can produce **negative dopamine** when recent TD errors are negative
@@ -605,8 +632,8 @@ impl TDCritic {
     /// - A **NaN** objective produces a NaN TD error. `tanh` / `clamp` then
     ///   leave **NaN** dopamine and acetylcholine (NaN comparisons are false).
     ///   That NaN is stored in `prev_objective` and folded into `ema_reward`,
-    ///   so the state is **absorbing**: every later `assess`, even with a
-    ///   finite objective, yields NaN TD / dopamine / ACh. Call
+    ///   so dopamine remains NaN on later calls. Acetylcholine recovers
+    ///   after two consecutive finite objectives. Call
     ///   [`reset`](Self::reset) to restore the initial `prev_objective` and
     ///   `ema_reward` (alpha is kept). [`prev_objective`](Self::prev_objective)
     ///   and [`ema_reward`](Self::ema_reward) expose that poisoned state.
@@ -629,21 +656,18 @@ impl TDCritic {
     ///   stress / volatility signals).
     pub fn assess(&mut self, env: &impl Environment) -> ModulatorVector {
         let objective = TdObservation::read_objective(env);
-        let td_error = objective.raw() - self.prev_objective.raw();
-        self.prev_objective = objective;
-
-        // Update the EMA of the reward
-        let alpha = self.alpha.raw();
-        self.ema_reward = EmaReward((1.0 - alpha) * self.ema_reward.raw() + alpha * td_error);
-
-        // Preserve the pre-0.2 aux read order (stress, then volatility).
+        let (td_error, ema_reward) = self.next_step(objective);
+        // A panicking callback must not advance the baseline for a retry.
         let (volatility, stress) = TdObservation::read_aux_compat(env);
+        self.prev_objective = objective;
+        self.ema_reward = ema_reward;
+
         TdObservation {
             objective,
             volatility,
             stress,
         }
-        .modulators(TdError(td_error), self.ema_reward)
+        .modulators(td_error, ema_reward)
     }
 
     /// Checked mapping that rejects non-finite observations without
@@ -654,19 +678,10 @@ impl TDCritic {
     /// read — acetylcholine comes from `|td_error|.tanh()`, matching
     /// [`assess`](Self::assess).
     ///
-    /// Intermediates are computed from the candidate observation **before**
-    /// `prev_objective` or `ema_reward` are overwritten:
-    ///
-    /// 1. Stored `prev_objective` and `ema_reward` must already be finite.
-    ///    A prior compatibility [`assess`](Self::assess) that stored NaN
-    ///    or ±∞ is rejected (`TdError` / `EmaReward`) without committing.
-    /// 2. `td_error = objective − prev_objective`. An overflow `±∞`
-    ///    delta from extreme **finite** objectives is saturated to
-    ///    `±f32::MAX` so `tanh` still saturates acetylcholine / dopamine.
-    ///    A NaN delta is rejected.
-    /// 3. Candidate EMA `(1 − alpha) * ema_reward + alpha * td_error`.
-    ///    NaN is rejected; overflow `±∞` is saturated to `±f32::MAX`.
-    /// 4. Only then are `prev_objective` and `ema_reward` updated.
+    /// After validating the observation and stored state, this method
+    /// follows the same [finite overflow](TDCritic#finite-overflow) policy
+    /// as [`assess`](Self::assess). It weights the full delta before any
+    /// saturation and commits the objective and EMA only after success.
     ///
     /// Extreme finite auxiliary signals are clamped to `[0.0, 1.0]` as in
     /// [`assess`](Self::assess). On success dopamine is finite in
@@ -674,9 +689,10 @@ impl TDCritic {
     ///
     /// # Errors
     ///
-    /// Returns [`CriticError::NonFinite`] for a non-finite input channel,
-    /// already-poisoned temporal state, or a NaN intermediate. A failed
-    /// call leaves `prev_objective` and `ema_reward` unchanged.
+    /// Returns [`CriticError::NonFinite`] for a non-finite input channel or
+    /// a non-finite stored `prev_objective` ([`CriticField::TdError`]) or
+    /// `ema_reward` ([`CriticField::EmaReward`]). A failed call leaves both
+    /// fields unchanged.
     ///
     /// # Example
     ///
@@ -707,14 +723,14 @@ impl TDCritic {
     /// ```
     pub fn try_assess(&mut self, env: &impl Environment) -> Result<ModulatorVector, CriticError> {
         let observation = TdObservation::try_read(env)?;
-        // Mixed-use with compatibility `assess`: do not saturate a
-        // previously stored ±∞ into ±f32::MAX and commit it.
+        // A previous compatibility call may have stored a non-finite objective or EMA.
         require_finite(self.prev_objective.raw(), CriticField::TdError)?;
         require_finite(self.ema_reward.raw(), CriticField::EmaReward)?;
 
-        let td_error = TdError::between(observation.objective, self.prev_objective)?;
-        let ema_reward = self.ema_reward.updated(self.alpha, td_error)?;
+        let (td_error, ema_reward) = self.next_step(observation.objective);
         let mods = observation.modulators(td_error, ema_reward);
+        // The input and history checks exclude NaN and infinity. next_step
+        // bounds the EMA, and tanh maps even an overflowing delta to finite ACh.
         debug_assert!(
             mods.dopamine.is_finite()
                 && mods.serotonin.is_finite()
@@ -728,23 +744,10 @@ impl TDCritic {
     }
 }
 
-/// Reject NaN; replace `±∞` with `±f32::MAX` so `tanh` still saturates.
-fn saturate_or_reject(value: f32, field: CriticField) -> Result<f32, CriticError> {
-    if value.is_nan() {
-        return Err(CriticError::NonFinite {
-            field,
-            kind: NonFiniteKind::Nan,
-        });
-    }
-    if value.is_infinite() {
-        return Ok(value.signum() * f32::MAX);
-    }
-    Ok(value)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::NonFiniteKind;
     use std::cell::RefCell;
 
     struct ConstEnv(f32);
@@ -1061,9 +1064,14 @@ mod tests {
     fn td_critic_nan_history_then_finite_stays_nan() {
         let mut td = TDCritic::new(0.1).expect("alpha in (0, 1]");
         let _ = td.assess(&ConstEnv(f32::NAN));
-        let after = td.assess(&ConstEnv(0.5));
+        let after = td.assess(&ConstEnv(f32::MAX));
         assert!(after.dopamine.is_nan());
         assert!(after.acetylcholine.is_nan());
+
+        // The next delta overflows, but the earlier NaN must still propagate.
+        let overflow = td.assess(&ConstEnv(f32::MIN));
+        assert!(overflow.dopamine.is_nan());
+        assert_eq!(overflow.acetylcholine, 1.0);
     }
 
     #[test]
@@ -1258,6 +1266,79 @@ mod tests {
         assert!((second.dopamine - 0.5f32.tanh()).abs() < 1e-6);
     }
 
+    fn checked_assess(td: &mut TDCritic, env: &ConstEnv) -> ModulatorVector {
+        td.try_assess(env).unwrap()
+    }
+
+    #[test]
+    fn td_overflow_weights_the_full_delta_before_rounding() {
+        for assess in [checked_assess, TDCritic::assess] {
+            for m in [f32::MAX, f32::MIN] {
+                let mut td = TDCritic::new(0.1).unwrap();
+                for objective in [-m, -m, 0.0, m] {
+                    assess(&mut td, &ConstEnv(objective));
+                }
+
+                // The delta is -2m. Clipping it to -m reverses dopamine.
+                let alpha = f64::from(td.alpha());
+                let expected =
+                    (1.0 - alpha) * f64::from(td.ema_reward()) - 2.0 * alpha * f64::from(m);
+                let step = assess(&mut td, &ConstEnv(-m));
+                assert_eq!((step.dopamine, step.acetylcholine), (-m.signum(), 1.0));
+                assert_eq!(
+                    (td.prev_objective(), td.ema_reward()),
+                    (-m, expected as f32)
+                );
+
+                let next = assess(&mut td, &ConstEnv(0.0));
+                assert_eq!(next.dopamine, m.signum());
+                assert_eq!(td.ema_reward(), 0.9 * expected as f32 + 0.1 * m);
+            }
+        }
+    }
+
+    #[test]
+    fn td_overflow_saturates_only_the_stored_ema_and_allows_recovery() {
+        for assess in [TDCritic::assess, checked_assess] {
+            for m in [f32::MAX, f32::MIN] {
+                let mut td = TDCritic::new(1.0).unwrap();
+                assess(&mut td, &ConstEnv(m));
+                let step = assess(&mut td, &ConstEnv(-m));
+                assert_eq!((step.dopamine, step.acetylcholine), (-m.signum(), 1.0));
+                assert_eq!((td.prev_objective(), td.ema_reward()), (-m, -m));
+
+                let next = assess(&mut td, &ConstEnv(0.0));
+                assert_eq!(next.dopamine, m.signum());
+                assert_eq!((td.prev_objective(), td.ema_reward()), (0.0, m));
+            }
+        }
+    }
+
+    #[test]
+    fn td_overflow_preserves_checked_rollback_and_reset() {
+        let mut td = TDCritic::new(1.0).unwrap();
+        td.assess(&ConstEnv(f32::MAX));
+        let invalid = AuxEnv {
+            objective: f32::MIN,
+            stress: f32::NAN,
+            ..finite_env()
+        };
+        assert_eq!(
+            td.try_assess(&invalid).unwrap_err().field(),
+            CriticField::Stress
+        );
+        assert_eq!((td.prev_objective(), td.ema_reward()), (f32::MAX, f32::MAX));
+
+        td.assess(&ConstEnv(f32::MIN));
+        assert_eq!(td.try_assess(&ConstEnv(0.0)).unwrap().dopamine, 1.0);
+        td.reset();
+        assert_eq!(
+            (td.alpha(), td.prev_objective(), td.ema_reward()),
+            (1.0, 0.0, 0.0)
+        );
+        assert_eq!(td.try_assess(&ConstEnv(0.25)).unwrap().dopamine, tanh(0.25));
+    }
+
     fn finite_env() -> AuxEnv {
         AuxEnv {
             objective: 0.4,
@@ -1287,19 +1368,14 @@ mod tests {
     }
 
     #[test]
-    fn td_error_rejects_nan_from_same_signed_infinities() {
-        let err = TdError::between(Objective(f32::INFINITY), Objective(f32::INFINITY)).unwrap_err();
-
-        assert_non_finite(err, CriticField::TdError, NonFiniteKind::Nan);
-    }
-
-    #[test]
-    fn ema_reward_rejects_nan_from_zero_times_infinity() {
-        let err = EmaReward(f32::INFINITY)
-            .updated(Alpha(1.0), TdError(0.0))
-            .unwrap_err();
-
+    fn try_assess_rejects_nan_ema_even_after_the_objective_is_finite_again() {
+        let mut td = TDCritic::new(1.0).unwrap();
+        td.assess(&ConstEnv(f32::INFINITY));
+        td.assess(&ConstEnv(0.0)); // 0 * ∞ poisons the EMA.
+        let err = td.try_assess(&ConstEnv(0.5)).unwrap_err();
         assert_non_finite(err, CriticField::EmaReward, NonFiniteKind::Nan);
+        assert_eq!(td.prev_objective(), 0.0);
+        assert!(td.ema_reward().is_nan());
     }
 
     fn non_finite_cases() -> [(f32, NonFiniteKind); 3] {
@@ -1579,8 +1655,7 @@ mod tests {
         assert_eq!(first.acetylcholine, 1.0);
         assert_eq!(first.dopamine, 1.0);
 
-        // Opposite-extreme finite sample: overflow TD error is saturated, not
-        // rejected, and state from the previous success remains usable.
+        // The delta overflows f32, but its weighted contribution still fits.
         let opposite = AuxEnv {
             objective: f32::MIN,
             surprise: 0.0,
@@ -1623,9 +1698,14 @@ mod tests {
         let sequence = [0.0, 0.4, -0.2, 1.2, 0.8];
         let mut via_assess = TDCritic::new(0.3).expect("alpha in (0, 1]");
         let mut via_try = TDCritic::new(0.3).expect("alpha in (0, 1]");
+        let (mut prev, mut ema) = (0.0_f32, 0.0_f32);
         for objective in sequence {
             let env = ConstEnv(objective);
             assert_eq!(via_assess.assess(&env), via_try.try_assess(&env).unwrap());
+            // Widening even ordinary updates would change the f32 rounding.
+            ema = 0.7 * ema + 0.3 * (objective - prev);
+            prev = objective;
+            assert_eq!((via_assess.ema_reward(), via_try.ema_reward()), (ema, ema));
         }
     }
 
@@ -1655,14 +1735,43 @@ mod tests {
     }
 
     #[test]
-    fn assess_reads_environment_channels_in_compatibility_order() {
+    fn td_assess_preserves_state_when_an_auxiliary_read_panics() {
+        struct PanickingEnv(CriticField);
+        impl Environment for PanickingEnv {
+            fn objective(&self) -> f32 {
+                f32::MIN
+            }
+            fn stress(&self) -> f32 {
+                assert_ne!(self.0, CriticField::Stress);
+                0.0
+            }
+            fn volatility(&self) -> f32 {
+                assert_ne!(self.0, CriticField::Volatility);
+                0.0
+            }
+        }
+
+        for field in [CriticField::Stress, CriticField::Volatility] {
+            let mut td = TDCritic::new(1.0).unwrap();
+            td.assess(&ConstEnv(f32::MAX));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                td.assess(&PanickingEnv(field))
+            }));
+            assert!(result.is_err());
+            assert_eq!((td.prev_objective(), td.ema_reward()), (f32::MAX, f32::MAX));
+            assert_eq!(td.assess(&ConstEnv(f32::MIN)).dopamine, -1.0);
+        }
+    }
+
+    #[test]
+    fn assessments_read_environment_channels_in_documented_order() {
         struct OrderEnv {
             calls: RefCell<Vec<&'static str>>,
         }
         impl Environment for OrderEnv {
             fn objective(&self) -> f32 {
                 self.calls.borrow_mut().push("objective");
-                0.5
+                f32::MIN
             }
             fn volatility(&self) -> f32 {
                 self.calls.borrow_mut().push("volatility");
@@ -1691,10 +1800,19 @@ mod tests {
             calls: RefCell::new(Vec::new()),
         };
         let mut td = TDCritic::new(0.1).expect("alpha in (0, 1]");
+        td.assess(&ConstEnv(f32::MAX));
         let _ = td.assess(&td_env);
         assert_eq!(
             *td_env.calls.borrow(),
             ["objective", "stress", "volatility"]
+        );
+
+        td_env.calls.borrow_mut().clear();
+        td.try_assess(&ConstEnv(f32::MAX)).unwrap();
+        td.try_assess(&td_env).unwrap();
+        assert_eq!(
+            *td_env.calls.borrow(),
+            ["objective", "volatility", "stress"]
         );
     }
 

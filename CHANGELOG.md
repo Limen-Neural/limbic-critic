@@ -14,8 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prints those raw values; and `reset()`, which restores
   `prev_objective` and `ema_reward` to `0.0` while keeping `alpha`.
   `reset()` is the escape from the absorbing NaN / ±∞ state the
-  compatibility `assess` path can store. Additive; existing `assess` /
-  `try_assess` numerics are unchanged.
+  compatibility `assess` path can store after a non-finite objective.
 - `reuse` CI job running `fsfe/reuse-action` so REUSE/SPDX licensing
   regressions fail the build. (RM-2060)
 - `no_std` support (RM-2068 / GH#89): the crate now builds without `std`
@@ -36,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pinned development, CI and coverage to Rust **1.100.1**. The minimum
+  supported version remains **1.85** (GH#98).
 - Marked `ModulatorVector` `#[non_exhaustive]` and added
   `ModulatorVector::new(dopamine, serotonin, acetylcholine,
   norepinephrine)` for explicit construction (RM-2064 / GH#86). This is a
@@ -57,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Raised the pinned Rust toolchain / MSRV from **1.98.1** to **1.99.0**
   in lockstep across `rust-version`, `rust-toolchain.toml`, and the
   CI/coverage workflows. (LIM-1510, GH#84)
+
+### Fixed
+
+- `TDCritic` now recomputes overflowing finite updates in `f64` and saturates
+  only the final EMA at `±f32::MAX` (LIM-1622 / GH#112). This prevents
+  `try_assess` from reversing dopamine by clipping the delta too early and
+  `assess` from storing infinity and producing NaN on later steps. Ordinary
+  `f32` updates and handling of explicit NaN and ±∞ inputs are unchanged.
 
 ### Security
 

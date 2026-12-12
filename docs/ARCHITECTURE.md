@@ -86,14 +86,18 @@ A future critic may compute these fields differently, but a new field, or a
 field whose role diverges from this table, is a signal that the change is
 out of scope for this crate — see the future-feature rule above.
 
-`try_assess` on each critic is the checked mapping: it rejects non-finite
-environment observations (and, for `TDCritic`, non-finite intermediates or
-already-poisoned `prev_objective` / EMA) with a typed
-[`CriticError`](../src/error.rs) and does not commit temporal state on
-failure. Successful fields are finite and lie in the ranges above.
-`assess` remains the IEEE-passthrough compatibility path. Finite-path
-agreement between `assess` and `try_assess` holds when `TDCritic` state
-is already finite.
+`try_assess` rejects non-finite values on the channels each critic reads.
+`TDCritic` also rejects a non-finite stored objective or EMA. On failure it
+returns a typed [`CriticError`](../src/error.rs) and leaves state unchanged.
+On success all fields are finite and lie in the ranges above.
+`assess` preserves IEEE behavior for explicit NaN or ±∞ inputs. A non-finite
+objective can poison the EMA until `reset()`.
+
+For finite observations and state, both `TDCritic` methods weight the full
+delta to preserve dopamine direction. Only the final EMA saturates at
+`±f32::MAX`, keeping the next step finite. An overflowing delta produces
+`acetylcholine = 1.0`. See “Finite overflow” in the
+[`TDCritic` rustdoc](../src/critic.rs) for the arithmetic.
 
 ## Dependency contract
 
