@@ -65,10 +65,10 @@ actor–critic loop.
 
 ## Getting Started
 
-Add the crate from [crates.io](https://crates.io/crates/limbic-critic):
+Once 0.4 is published on [crates.io](https://crates.io/crates/limbic-critic), install it with:
 
 ```bash
-cargo add limbic-critic
+cargo add limbic-critic@0.4
 ```
 
 To track unreleased changes instead, depend on the git repository:
