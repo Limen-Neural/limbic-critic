@@ -3,6 +3,11 @@
 [![CI](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Limen-Neural/limbic-critic/graph/badge.svg)](https://codecov.io/gh/Limen-Neural/limbic-critic)
 [![Maintainability](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic/maintainability.svg)](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic)
+[![crates.io](https://img.shields.io/crates/v/limbic-critic)](https://crates.io/crates/limbic-critic)
+[![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/Limen-Neural/limbic-critic?label=CodeRabbit%20Reviews)](https://coderabbit.ai/)
+[![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Limen-Neural_limbic-critic&metric=alert_status)](https://sonarcloud.io/dashboard?id=Limen-Neural_limbic-critic)
+[![CodeScene Average Code Health](https://codescene.io/projects/85251/status-badges/average-code-health?component-name=Limbic-critic)](https://codescene.io/projects/85251/architecture/biomarkers?component=Limbic-critic)
+[![Codacy Grade](https://app.codacy.com/project/badge/Grade/c40941fd6d4b4f8eb1c33170b56d3c03)](https://app.codacy.com/gh/Limen-Neural/limbic-critic/dashboard)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 Reward-shaping and modulator-mapping primitive for SNNs: map an environment
