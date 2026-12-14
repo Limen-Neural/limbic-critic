@@ -7,7 +7,6 @@
 [![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/Limen-Neural/limbic-critic?label=CodeRabbit%20Reviews)](https://coderabbit.ai/)
 [![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Limen-Neural_limbic-critic&metric=alert_status)](https://sonarcloud.io/dashboard?id=Limen-Neural_limbic-critic)
 [![CodeScene Average Code Health](https://codescene.io/projects/85251/status-badges/average-code-health?component-name=Limbic-critic)](https://codescene.io/projects/85251/architecture/biomarkers?component=Limbic-critic)
-[![Codacy Grade](https://app.codacy.com/project/badge/Grade/c40941fd6d4b4f8eb1c33170b56d3c03)](https://app.codacy.com/gh/Limen-Neural/limbic-critic/dashboard)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 Reward-shaping and modulator-mapping primitive for SNNs: map an environment
