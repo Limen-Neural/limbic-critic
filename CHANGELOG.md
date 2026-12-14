@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0]
+
 ### Added
 
 - `TDCritic` observability and recovery (RM-2065): read-only
@@ -35,29 +37,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Pinned development, CI and coverage to Rust **1.100.1**. The minimum
-  supported version remains **1.85** (GH#98).
+- The minimum supported Rust version drops from **1.98.1** in 0.3.0 to
+  **1.85**, the Rust 2024 edition floor. Rust 1.85.0 was verified with both
+  default `std` and `--no-default-features --features libm` (GH#98).
+  Development, regular CI, and coverage use Rust **1.100.1**.
 - Marked `ModulatorVector` `#[non_exhaustive]` and added
   `ModulatorVector::new(dopamine, serotonin, acetylcholine,
   norepinephrine)` for explicit construction (RM-2064 / GH#86). This is a
-  breaking API change targeted at 0.4.0: downstream struct literals and
+  breaking API change: downstream struct literals and
   functional-update syntax must migrate to `new` or `Default` plus
   public-field assignment, while exhaustive struct patterns must use `..` or
   field access. `new` remains the four-channel constructor as fields are
   added. Existing fields, `Default`, and critic outputs are unchanged.
-- Lowered the declared MSRV (`rust-version`) from **1.99.0** to **1.85**
-  (the edition-2024 floor), decoupling it from the 1.99.0 dev toolchain.
-  Non-breaking. CI gains an `msrv` job that builds and tests on the
-  `rust-version` value, and the pin check now verifies the dev toolchain
-  pins agree and that README/CONTRIBUTING state the same MSRV. (GH#83)
 - Internal critic domain types (`Objective`, `Volatility`, `Surprise`,
   `Stress`, `TdError`, `EmaReward`, `Alpha`, and private observation
   structs) replace bare `f32` argument lists in `src/critic.rs`. Public
   signatures, clamp ranges, and IEEE `assess` / checked `try_assess`
   behavior are unchanged. (LIM-1491)
-- Raised the pinned Rust toolchain / MSRV from **1.98.1** to **1.99.0**
-  in lockstep across `rust-version`, `rust-toolchain.toml`, and the
-  CI/coverage workflows. (LIM-1510, GH#84)
 
 ### Fixed
 
