@@ -110,7 +110,9 @@ registry baseline advances automatically for subsequent PRs.
 The job checks two semver surfaces explicitly: the default `std` feature
 set and the maximal `--all-features` surface (currently `std` + `libm`).
 The `no_std` job separately builds and tests
-`--no-default-features --features libm`. Keep the public API
+`--no-default-features --features libm`. The published 0.3.0 baseline
+predates the `libm` feature, so the 0.4.0 release cannot compare
+that configuration on both sides. Keep the public API
 feature-independent. If you introduce a feature-gated API, extend the
 semver gate to cover it.
 `cargo-semver-checks` derives the required release type from the version
