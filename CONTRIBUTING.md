@@ -69,8 +69,8 @@ CI runs three more checks that are easy to miss locally:
 ```bash
 # `package` job: the published tarball must contain only intended artifacts.
 # CI additionally asserts the contents, so an accidental dev file fails the build.
-cargo package --list --allow-dirty
-cargo package --allow-dirty
+cargo package --list --allow-dirty --locked
+cargo package --allow-dirty --locked
 
 # Coverage job (a single nextest pass through llvm-cov):
 cargo llvm-cov nextest --all-features --profile ci --lcov --output-path lcov.info
@@ -85,8 +85,9 @@ lockfile; CI's `package` and `Audit` jobs run with `--locked` and fail on a
 stale one. A new dependency whose license or source is outside `deny.toml`
 needs that policy widened in the same, reviewed PR.
 
-If you add a development-only file, check whether it belongs in `package.exclude`
-in `Cargo.toml` so it does not ship to crates.io.
+Keep development-only files outside the `package.include` allowlist in
+`Cargo.toml`. For an intentional change to what ships, update the package
+inventory assertion in `.github/workflows/ci.yml` as well.
 
 **MSRV:** Rust 1.85. This is `Cargo.toml` `rust-version`; CI's `msrv` job
 builds and tests on it, and CI fails if README.md or this file disagree with it.
@@ -108,13 +109,12 @@ registry baseline advances automatically for subsequent PRs.
 
 The job checks two semver surfaces explicitly: the default `std` feature
 set and the maximal `--all-features` surface (currently `std` + `libm`).
-These are not every build permutation. In particular, `--all-features` is
-not the embedded `--no-default-features --features libm` configuration;
-that configuration is compile- and test-covered by the `no_std` job. It is
-not a separate semver surface today because the published 0.3.0 baseline
-predates the `libm` feature, so the same feature cannot be enabled on both
-sides of the comparison. Keep the public API feature-independent; if a
-feature-gated API is ever introduced, extend this gate deliberately.
+The `no_std` job separately builds and tests
+`--no-default-features --features libm`. The published 0.3.0 baseline
+predates the `libm` feature, so the 0.4.0 release cannot compare
+that configuration on both sides. Keep the public API
+feature-independent. If you introduce a feature-gated API, extend the
+semver gate to cover it.
 `cargo-semver-checks` derives the required release type from the version
 in `Cargo.toml`, so an under-declared version bump fails the job.
 

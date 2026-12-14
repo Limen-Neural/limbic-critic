@@ -3,6 +3,10 @@
 [![CI](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Limen-Neural/limbic-critic/graph/badge.svg)](https://codecov.io/gh/Limen-Neural/limbic-critic)
 [![Maintainability](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic/maintainability.svg)](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic)
+[![crates.io](https://img.shields.io/crates/v/limbic-critic)](https://crates.io/crates/limbic-critic)
+[![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/Limen-Neural/limbic-critic?label=CodeRabbit%20Reviews)](https://coderabbit.ai/)
+[![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Limen-Neural_limbic-critic&metric=alert_status)](https://sonarcloud.io/dashboard?id=Limen-Neural_limbic-critic)
+[![CodeScene Average Code Health](https://codescene.io/projects/85251/status-badges/average-code-health?component-name=Limbic-critic)](https://codescene.io/projects/85251/architecture/biomarkers?component=Limbic-critic)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 Reward-shaping and modulator-mapping primitive for SNNs: map an environment
@@ -61,10 +65,10 @@ actor–critic loop.
 
 ## Getting Started
 
-Add the crate from [crates.io](https://crates.io/crates/limbic-critic):
+Once 0.4 is published on [crates.io](https://crates.io/crates/limbic-critic), install it with:
 
 ```bash
-cargo add limbic-critic
+cargo add limbic-critic@0.4
 ```
 
 To track unreleased changes instead, depend on the git repository:
