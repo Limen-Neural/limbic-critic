@@ -68,9 +68,10 @@ CI runs three more checks that are easy to miss locally:
 
 ```bash
 # `package` job: the published tarball must contain only intended artifacts.
-# CI additionally asserts the contents, so an accidental dev file fails the build.
+# CI also checks the exact package inventory.
 cargo package --list --allow-dirty --locked
-cargo package --allow-dirty --locked
+# Build the archive and run a temporary consumer with `std` and with `libm` alone.
+bash .github/scripts/check-package-consumer.sh
 
 # Coverage job (a single nextest pass through llvm-cov):
 cargo llvm-cov nextest --all-features --profile ci --lcov --output-path lcov.info

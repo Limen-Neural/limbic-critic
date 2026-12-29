@@ -267,8 +267,8 @@ jobs:
       - name: cargo package --list
         run: cargo package --list --allow-dirty --locked
 
-      - name: cargo package
-        run: cargo package --allow-dirty --locked
+      - name: Build and smoke-test the package as a consumer
+        run: bash .github/scripts/check-package-consumer.sh
 
       # Closed-by-default (GH#72): exact-inventory diff. Any unknown future
       # local/agent/tool directory fails the build by construction, unlike
