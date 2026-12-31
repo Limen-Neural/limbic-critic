@@ -3,6 +3,7 @@
 [![CI](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Limen-Neural/limbic-critic/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Limen-Neural/limbic-critic/graph/badge.svg)](https://codecov.io/gh/Limen-Neural/limbic-critic)
 [![Maintainability](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic/maintainability.svg)](https://qlty.sh/gh/Limen-Neural/projects/limbic-critic)
+[![CodeFactor](https://www.codefactor.io/repository/github/limen-neural/limbic-critic/badge)](https://www.codefactor.io/repository/github/limen-neural/limbic-critic)
 [![crates.io](https://img.shields.io/crates/v/limbic-critic)](https://crates.io/crates/limbic-critic)
 [![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/Limen-Neural/limbic-critic?label=CodeRabbit%20Reviews)](https://coderabbit.ai/)
 [![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Limen-Neural_limbic-critic&metric=alert_status)](https://sonarcloud.io/dashboard?id=Limen-Neural_limbic-critic)
